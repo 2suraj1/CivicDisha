@@ -320,13 +320,35 @@ export default function Home() {
     console.log("Microphone fully stopped.");
   };
 
-  const startVoiceAssistance = async () => {
+  const startVoiceAssistance = async (serviceContext: string = "") => {
     try {
-      // If Gemini is already connected and ready, start the microphone.
+      // If Gemini is already connected and ready, reuse the same session.
       if (
         liveSocketRef.current?.readyState === WebSocket.OPEN &&
         liveStatus === "Ready"
       ) {
+        if (typeof serviceContext === "string" && serviceContext.trim()) {
+          liveSocketRef.current.send(
+            JSON.stringify({
+              clientContent: {
+                turns: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: `The citizen has selected the following service in CivicDisha: ${serviceContext}.
+
+Use this as the context for the citizen's upcoming question. Guide them about this service, but do not assume they have asked a question yet. Wait for their spoken request.`,
+                      },
+                    ],
+                  },
+                ],
+                turnComplete: true,
+              },
+            })
+          );
+        }
+
         await startGeminiMicrophone();
         return;
       }
@@ -343,6 +365,29 @@ export default function Home() {
       // Wait for setupComplete from Gemini.
       await readyPromise;
 
+      // Pass the selected service into the new Live session.
+      if (typeof serviceContext === "string" && serviceContext.trim()) {
+        liveSocketRef.current?.send(
+          JSON.stringify({
+            clientContent: {
+              turns: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `The citizen has selected the following service in CivicDisha: ${serviceContext}.
+
+Use this as the context for the citizen's upcoming question. Guide them about this service, but do not assume they have asked a question yet. Wait for their spoken request.`,
+                    },
+                  ],
+                },
+              ],
+              turnComplete: true,
+            },
+          })
+        );
+      }
+
       // Start microphone only after the session is ready.
       await startGeminiMicrophone();
 
@@ -351,6 +396,7 @@ export default function Home() {
       setLiveStatus("Connection failed");
     }
   };
+
 
 
   <div className="mt-4 flex justify-center gap-3">
@@ -1070,7 +1116,7 @@ export default function Home() {
 
               <button
                 type="button"
-                onClick={startVoiceAssistance}
+                onClick={() => startVoiceAssistance()}
                 disabled={
                   liveStatus === "Connecting..." ||
                   liveStatus === "Listening..."
@@ -1418,7 +1464,7 @@ export default function Home() {
                 <div className="mt-5">
                   <button
                     type="button"
-                    onClick={() => startListening("Land Records: Help me understand 7/12 extracts, 8A extracts, property details and land mutation.")}
+                    onClick={() => 	startVoiceAssistance("Land Records")}
                     className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 font-semibold text-white transition hover:opacity-90"
                   >
                     {voiceStatus === "Listening..."
@@ -1439,7 +1485,7 @@ export default function Home() {
                 <div className="mt-5">
                   <button
                     type="button"
-                    onClick={() => startListening("Revenue Services: Help me understand which revenue service may apply to my requirement.")}
+                    onClick={() => startVoiceAssistance("Revenue Services")}
                     className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 font-semibold text-white transition hover:opacity-90"
                   >
                     {voiceStatus === "Listening..."
@@ -1460,7 +1506,7 @@ export default function Home() {
                 <div className="mt-5">
                   <button
                     type="button"
-                    onClick={() => startListening("Meet an Official: Help me identify which government department may handle my issue.")}
+                    onClick={() => startVoiceAssistance("Meet an Official")}
                     className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 font-semibold text-white transition hover:opacity-90"
                   >
                     {voiceStatus === "Listening..."
@@ -1734,7 +1780,7 @@ export default function Home() {
                         type="button"
                         onClick={() => {
                           setShowOfficeGuidance(false);
-                          startListening("Caste Certificate");
+                          startVoiceAssistance("Caste Certificate");
                         }}
                         className="mt-3 ml-3 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90"
                       >
